@@ -32,6 +32,31 @@ jobs:
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Fix Java and Kotlin compatibility
+        run: |
+          python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
+          import sys, re
+          path = sys.argv[1]
+          with open(path, encoding="utf-8") as f:
+              content = f.read()
+          if "compileOptions" not in content:
+              pattern = re.compile(r'(?m)^(\s*)android\s*\{')
+              def insert(match):
+                  indent = match.group(1)
+                  return match.group(0) + (
+                      "\n" + indent + "    compileOptions {\n"
+                      + indent + "        sourceCompatibility = JavaVersion.VERSION_17\n"
+                      + indent + "        targetCompatibility = JavaVersion.VERSION_17\n"
+                      + indent + "    }\n"
+                  )
+              content, count = pattern.subn(insert, content, count=1)
+              if count == 0:
+                  raise SystemExit("Android block not found")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(content)
+          print("Java target set to 17")
+          PY
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
